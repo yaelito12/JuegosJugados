@@ -57,7 +57,12 @@
     private bool mostrarNoJugados = false;
 
     private List<Juego> juegosFiltrados =>
-        mostrarNoJugados ? juegos.Where(j => !j.Jugado).ToList() : juegos;
+     juegos
+         .Where(j => string.IsNullOrWhiteSpace(filtroNombre)
+                     || (j.Nombre?.Contains(filtroNombre, StringComparison.OrdinalIgnoreCase) ?? false))
+         .Where(j => !mostrarNoJugados || !j.Jugado)
+         .ToList();
+
 
     private Juego newJuego = new();
     private bool modoEditar = false;
