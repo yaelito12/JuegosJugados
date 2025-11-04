@@ -26,7 +26,11 @@
         <li style="margin:.3rem 0">
             @if (modoEditar && editando?.Identificador == j.Identificador)
             {
-                <input @bind="editando.Nombre" style="padding:.2rem; min-width:220px" />
+                <input @bind="editando.Nombre" style="padding:.3rem; min-width:260px" />
+                <button @onclick="GuardarNombre">Guardar</button>
+                <button @onclick="CancelarEdicion">Cancelar</button>
+            }
+
                 <button @onclick="GuardarNombre">Guardar</button>
                 <button @onclick="CancelarEdicion">Cancelar</button>
             }
