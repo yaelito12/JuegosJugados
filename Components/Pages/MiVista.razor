@@ -2,6 +2,7 @@
 @using Act.Components.Data
 @using Act.Components.Servicios
 @using System.Linq
+@inject IJSRuntime JSRuntime
 @inject ServicioControlador JuegosServicioControlador
 @rendermode InteractiveServer
 
@@ -26,49 +27,39 @@
         <li style="margin:.3rem 0">
             @if (modoEditar && editando?.Identificador == j.Identificador)
             {
-                <input @bind="editando.Nombre" style="padding:.3rem; min-width:260px" />
-                <button @onclick="GuardarNombre">Guardar</button>
-                <button @onclick="CancelarEdicion">Cancelar</button>
-            }
-
-                <button @onclick="GuardarNombre">Guardar</button>
-                <button @onclick="CancelarEdicion">Cancelar</button>
+                <input @bind="editando.Nombre" style="padding:.2rem; min-width:220px" />
+                <button class="btn btn-sm" @onclick="GuardarNombre">Guardar</button>
+                <button class="btn btn-sm" @onclick="CancelarEdicion">Cancelar</button>
             }
             else
             {
                 <b>@j.Nombre</b> 
                 @(j.Jugado ? "(Jugado)" : "(Pendiente)")
-
-                <input type="checkbox"
-                       checked="@j.Jugado"
-                       @onchange="async (e) => await CambiarJugado(j, e)" />
-
-                <button @onclick="() => Editar(j)">Editar</button>
-                <button @onclick="() => EliminarJuego(j.Identificador)">Eliminar</button>
+                <input type="checkbox" checked="@j.Jugado" @onchange="async (e) => await CambiarJugado(j, e)" />
+                <button class="btn btn-sm" @onclick="() => Editar(j)">Editar</button>
+                <button class="btn btn-sm btn-danger" @onclick="async () => await EliminarJuego(j.Identificador)">Eliminar</button>
             }
         </li>
     }
 </ul>
 
 <div style="margin-top:1rem">
-    <input @bind="newJuego.Nombre" placeholder="Agregar juego" />
+    <input @bind="newJuego.Nombre" placeholder="Agregar juego" style="padding:.3rem; min-width:220px" />
     <button @onclick="AgregarJuego">Agregar juego</button>
 </div>
 
 @code {
-    private string filtroNombre = string.Empty;
     private List<Juego> juegos = new();
-    private bool mostrarNoJugados = false;
-
+    private string filtroNombre = string.Empty;
     private List<Juego> juegosFiltrados =>
-     juegos
-         .Where(j => string.IsNullOrWhiteSpace(filtroNombre)
-                     || (j.Nombre?.Contains(filtroNombre, StringComparison.OrdinalIgnoreCase) ?? false))
-         .Where(j => !mostrarNoJugados || !j.Jugado)
-         .ToList();
-
+        juegos
+            .Where(j => string.IsNullOrWhiteSpace(filtroNombre)
+                        || (j.Nombre?.Contains(filtroNombre, StringComparison.OrdinalIgnoreCase) ?? false))
+            .Where(j => !mostrarNoJugados || !j.Jugado)
+            .ToList();
 
     private Juego newJuego = new();
+    private bool mostrarNoJugados = false;
     private bool modoEditar = false;
     private Juego? editando;
 
@@ -77,9 +68,19 @@
         juegos = await JuegosServicioControlador.ObtenerJuegos();
     }
 
-    private void OnFiltroChanged(ChangeEventArgs e)
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await CargarPreferenciaFiltro();
+            StateHasChanged();
+        }
+    }
+
+    private async Task OnFiltroChanged(ChangeEventArgs e)
     {
         mostrarNoJugados = (bool)(e.Value ?? false);
+        await GuardarPreferenciaFiltro();
         StateHasChanged();
     }
 
@@ -87,7 +88,14 @@
     {
         j.Jugado = (bool)(e.Value ?? false);
         await JuegosServicioControlador.ActualizarJuego(j);
-        if (mostrarNoJugados) juegos = await JuegosServicioControlador.ObtenerJuegos();
+
+     
+        if (mostrarNoJugados)
+        {
+    
+            juegos = await JuegosServicioControlador.ObtenerJuegos();
+            StateHasChanged();
+        }
     }
 
     private async Task AgregarJuego()
@@ -100,21 +108,28 @@
         }
     }
 
-    private async Task EliminarJuego(int id)
+    private async Task EliminarJuego(int identificador)
     {
-        await JuegosServicioControlador.EliminarJuego(id);
+        await JuegosServicioControlador.EliminarJuego(identificador);
         juegos = await JuegosServicioControlador.ObtenerJuegos();
     }
 
     private void Editar(Juego j)
     {
-        editando = new Juego { Identificador = j.Identificador, Nombre = j.Nombre, Jugado = j.Jugado };
+        editando = new Juego
+        {
+            Identificador = j.Identificador,
+            Nombre = j.Nombre,
+            Jugado = j.Jugado
+        };
         modoEditar = true;
     }
 
     private async Task GuardarNombre()
     {
-        if (editando is null) return;
+        if (editando is null || string.IsNullOrWhiteSpace(editando.Nombre))
+            return;
+
         await JuegosServicioControlador.ActualizarJuego(editando);
         juegos = await JuegosServicioControlador.ObtenerJuegos();
         modoEditar = false;
@@ -125,5 +140,33 @@
     {
         modoEditar = false;
         editando = null;
+    }
+
+    private async Task GuardarPreferenciaFiltro()
+    {
+        try
+        {
+            await JSRuntime.InvokeVoidAsync("localStorage.setItem", "mostrarNoJugados", mostrarNoJugados.ToString());
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error guardando preferencia: {ex.Message}");
+        }
+    }
+
+    private async Task CargarPreferenciaFiltro()
+    {
+        try
+        {
+            var valor = await JSRuntime.InvokeAsync<string>("localStorage.getItem", "mostrarNoJugados");
+            if (!string.IsNullOrEmpty(valor) && bool.TryParse(valor, out var parsed))
+            {
+                mostrarNoJugados = parsed;
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error cargando preferencia: {ex.Message}");
+        }
     }
 }
