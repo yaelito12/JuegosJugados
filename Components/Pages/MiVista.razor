@@ -9,7 +9,7 @@
 
 <div style="margin-bottom:.5rem">
     <input placeholder="Buscar por nombre..."
-           @bind="filtroNombre"
+           @bind="filtroNombre" @bind:event="oninput"
            style="padding:.3rem; min-width:260px" />
 </div>
 
