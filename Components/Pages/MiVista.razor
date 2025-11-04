@@ -7,6 +7,12 @@
 
 <h3>Juegos</h3>
 
+<div style="margin-bottom:.5rem">
+    <input placeholder="Buscar por nombre..."
+           @bind="filtroNombre"
+           style="padding:.3rem; min-width:260px" />
+</div>
+
 <div style="margin-bottom:.75rem">
     <label>
         <input type="checkbox" checked="@mostrarNoJugados" @onchange="OnFiltroChanged" />
@@ -46,6 +52,7 @@
 </div>
 
 @code {
+    private string filtroNombre = string.Empty;
     private List<Juego> juegos = new();
     private bool mostrarNoJugados = false;
 
